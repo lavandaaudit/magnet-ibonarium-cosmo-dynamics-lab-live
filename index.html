@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Моніторинг Магнітосфери Землі в Реальному Часі</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f0f0f0; padding: 20px; }
+        canvas { max-width: 800px; margin: 20px auto; display: block; }
+        .map { text-align: center; margin: 20px; }
+        img { max-width: 100%; }
+    </style>
+</head>
+<body>
+    <h1>Реальний Стан Магнітосфери Землі</h1>
+    <p>Дані оновлюються автоматично кожні 5 хвилин з NOAA SWPC API.</p>
+
+    <h2>Графік Компонент Магнітного Поля (GOES Магнітометр)</h2>
+    <canvas id="magChart"></canvas>
+
+    <h2>Поточний K-індекс (Геомагнітна Активність)</h2>
+    <p id="kpIndex">Завантаження...</p>
+
+    <h2>Карта Магнітосфери (Модель Geospace)</h2>
+    <div class="map">
+        <h3>Екваторіальна Площина (Швидкість Плазми)</h3>
+        <img src="https://www.swpc.noaa.gov/images/animations/geospace/velocity/equatorial_latest.png" alt="Magnetosphere Velocity Equatorial">
+        
+        <h3>Меридіанна Площина (Тиск Плазми)</h3>
+        <img src="https://www.swpc.noaa.gov/images/animations/geospace/pressure/meridian_latest.png" alt="Magnetosphere Pressure Meridian">
+    </div>
+
+    <script>
+        async function fetchData() {
+            // Fetch GOES Magnetometer Data
+            const magResponse = await fetch('https://services.swpc.noaa.gov/json/goes/primary/magnetometers-1m.json');
+            const magData = await magResponse.json();
+            
+            const times = magData.map(d => new Date(d.time_tag));
+            const hp = magData.map(d => d.hp);
+            const he = magData.map(d => d.he);
+            const hn = magData.map(d => d.hn);
+
+            const ctx = document.getElementById('magChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: times,
+                    datasets: [
+                        { label: 'Hp (паралельна компонента)', data: hp, borderColor: 'red' },
+                        { label: 'He (екваторіальна)', data: he, borderColor: 'green' },
+                        { label: 'Hn (північна)', data: hn, borderColor: 'blue' }
+                    ]
+                },
+                options: {
+                    scales: {
+                        x: { type: 'time', time: { unit: 'minute' } },
+                        y: { title: { display: true, text: 'nT' } }
+                    }
+                }
+            });
+
+            // Fetch Planetary K-index
+            const kpResponse = await fetch('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json');
+            const kpData = await kpResponse.json();
+            const latestKp = kpData[kpData.length - 1].kp;
+            document.getElementById('kpIndex').innerText = `Поточний Kp: ${latestKp} (Норма: <3, Буря: >5)`;
+        }
+
+        fetchData();
+        setInterval(fetchData, 300000); // Оновлення кожні 5 хвилин
+    </script>
+</body>
+</html>
